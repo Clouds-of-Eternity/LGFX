@@ -47,6 +47,24 @@ LGFXMemoryBlock VkLGFXAllocMemoryForBuffer(LGFXDevice device, VkBuffer buffer, L
 // END
 
 // HELPER FUNCTIONS
+VkColorSpaceKHR LGFXWindowColorSpace2Vulkan(LGFXWindowColorSpace space)
+{
+	switch (space)
+	{
+		case LGFXWindowColorSpace_SRGB:
+			return VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+
+		case LGFXWindowColorSpace_ExtendedSRGBLinear:
+			return VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT;
+
+		case LGFXWindowColorSpace_ExtendedSRGB:
+			return VK_COLOR_SPACE_EXTENDED_SRGB_NONLINEAR_EXT;
+
+		default:
+			return VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+	}
+}
+
 VkBlendFactor LGFXBlendState2Vulkan(LGFXBlend blend)
 {
     switch (blend)
@@ -533,16 +551,42 @@ void VkLGFXDisableUnsupportedEnvironmentVariables()
 	}
 }
 
-VkSurfaceFormatKHR VkLGFXFindSurface(VkColorSpaceKHR colorSpace, VkFormat format, VkLGFXSwapchainSupport *supported)
+// VkSurfaceFormatKHR VkLGFXFindSurface(VkColorSpaceKHR colorSpace, VkFormat format, VkLGFXSwapchainSupport *supported)
+// {
+//     for (uint32_t i = 0; i < supported->supportedSurfaceFormatsCount; i++)
+//     {
+//         if (supported->supportedSurfaceFormats[i].colorSpace == colorSpace && supported->supportedSurfaceFormats[i].format == format)
+//         {
+//             return supported->supportedSurfaceFormats[i];
+//         }
+//     }
+// 	return supported->supportedSurfaceFormats[0];
+// }
+bool VkLGFXFindSurface(LGFXWindowColorSpace idealColorSpace, VkFormat idealFormat, const VkLGFXSwapchainSupport *supported, VkSurfaceFormatKHR *output)
 {
+	VkColorSpaceKHR idealColorSpaceKHR = LGFXWindowColorSpace2Vulkan(idealColorSpace);
     for (uint32_t i = 0; i < supported->supportedSurfaceFormatsCount; i++)
     {
-        if (supported->supportedSurfaceFormats[i].colorSpace == colorSpace && supported->supportedSurfaceFormats[i].format == format)
+        if (supported->supportedSurfaceFormats[i].colorSpace == idealColorSpaceKHR && supported->supportedSurfaceFormats[i].format == idealFormat)
         {
-            return supported->supportedSurfaceFormats[i];
+            *output = supported->supportedSurfaceFormats[i];
+            return true;
         }
     }
-	return supported->supportedSurfaceFormats[0];
+	return false;
+}
+bool VkLGFXFindSurfaceFormatAny(LGFXWindowColorSpace idealColorSpace, const VkLGFXSwapchainSupport *supported, VkSurfaceFormatKHR *output)
+{
+	VkColorSpaceKHR idealColorSpaceKHR = LGFXWindowColorSpace2Vulkan(idealColorSpace);
+    for (uint32_t i = 0; i < supported->supportedSurfaceFormatsCount; i++)
+    {
+        if (supported->supportedSurfaceFormats[i].colorSpace == idealColorSpaceKHR)
+        {
+            *output = supported->supportedSurfaceFormats[i];
+            return true;
+        }
+    }
+	return false;
 }
 
 LGFXCommandBuffer VkLGFXCreateTemporaryCommandBuffer(LGFXDevice device, LGFXCommandQueue queueToUse, bool alsoBeginBuffer)
@@ -1333,7 +1377,7 @@ LGFXDevice VkLGFXCreateDevice(LGFXInstance instance, LGFXDeviceCreateInfo *info)
 	return result;
 }
 
-LGFXSwapchain VkLGFXCreateSwapchain(LGFXDevice device, LGFXSwapchainCreateInfo *info)
+LGFXSwapchain VkLGFXCreateSwapchain(LGFXDevice device, const LGFXSwapchainCreateInfo *info)
 {
 	VkSurfaceKHR surfaceKHR;
 
@@ -1352,9 +1396,47 @@ LGFXSwapchain VkLGFXCreateSwapchain(LGFXDevice device, LGFXSwapchainCreateInfo *
 		surfaceKHR = (VkSurfaceKHR)info->oldSwapchain->windowSurface;
 	}
 
-	VkLGFXSwapchainSupport details = VkLGFXQuerySwapchainSupportDetails((VkPhysicalDevice)device->physicalDevice, surfaceKHR);
-	VkSurfaceFormatKHR surfaceFormat = VkLGFXFindSurface(VK_COLOR_SPACE_SRGB_NONLINEAR_KHR, VK_FORMAT_B8G8R8A8_UNORM, &details);
+	VkLGFXSwapchainSupport supportedDetails = VkLGFXQuerySwapchainSupportDetails((VkPhysicalDevice)device->physicalDevice, surfaceKHR);
+	VkSurfaceFormatKHR surfaceFormat;
+    const uint32_t numPreferredSDRColorSpaceTextureLayouts = 4;
+    const uint32_t numFallbackColorSpacesHDR = 3;
 
+    VkFormat preferredSDRColorSpaceTextureLayouts[] = {
+        VK_FORMAT_B8G8R8A8_UNORM,
+        VK_FORMAT_R8G8B8A8_UNORM,
+        VK_FORMAT_B8G8R8A8_SRGB,
+        VK_FORMAT_R8G8B8A8_SRGB
+    };
+    LGFXWindowColorSpace fallbackColorSpacesHDR[] = {
+        LGFXWindowColorSpace_ExtendedSRGBLinear,
+        LGFXWindowColorSpace_ExtendedSRGB,
+        LGFXWindowColorSpace_SRGB
+    };
+    bool foundSupportedDetails = false;
+    for (uint32_t i = 0; i < numPreferredSDRColorSpaceTextureLayouts; i++)
+    {
+        foundSupportedDetails = VkLGFXFindSurface(info->preferredColorSpace, preferredSDRColorSpaceTextureLayouts[i], &supportedDetails, &surfaceFormat);
+        if (foundSupportedDetails)
+        {
+            break;
+        }
+    }
+    if (!foundSupportedDetails)
+    {
+        for (uint32_t i = 0; i < numFallbackColorSpacesHDR; i++)
+        {
+            foundSupportedDetails = VkLGFXFindSurfaceFormatAny(fallbackColorSpacesHDR[i], &supportedDetails, &surfaceFormat);
+            if (foundSupportedDetails)
+            {
+                break;
+            }
+        }
+    }
+    if (!foundSupportedDetails)
+    {
+        LGFX_ERROR("Failed to create a swapchain due to no supported display surfaces being found.");
+        return NULL;
+    }
 
 	LGFXSwapchain result = Allocate(LGFXSwapchainImpl, 1);
 	result->presentMode = info->presentationMode;
@@ -1366,9 +1448,9 @@ LGFXSwapchain VkLGFXCreateSwapchain(LGFXDevice device, LGFXSwapchainCreateInfo *
 
 	bool fallbackPresentMode = true;
 	bool isVsync = info->presentationMode == LGFXSwapchainPresentationMode_Mailbox || info->presentationMode == LGFXSwapchainPresentationMode_Fifo;
-	for (u32 i = 0; i < details.supportedPresentModesCount; i++)
+	for (u32 i = 0; i < supportedDetails.supportedPresentModesCount; i++)
 	{
-		if (result->presentMode == (LGFXSwapchainPresentationMode)details.presentModes[i])
+		if (result->presentMode == (LGFXSwapchainPresentationMode)supportedDetails.presentModes[i])
 		{
 			fallbackPresentMode = false;
 			break;
@@ -1391,15 +1473,16 @@ LGFXSwapchain VkLGFXCreateSwapchain(LGFXDevice device, LGFXSwapchainCreateInfo *
 	result->invalidated = false;
 	result->createSurfaceFunc = info->createSurfaceFunc;
 	result->windowHandle = info->windowHandle;
+	result->preferredColorSpace = info->preferredColorSpace;
 
     VkSwapchainCreateInfoKHR createInfo = {0};
     createInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
 	createInfo.surface = surfaceKHR;
-	if (details.capabilities.maxImageCount >= 3)
+	if (supportedDetails.capabilities.maxImageCount >= 3)
 	{
 		createInfo.minImageCount = 3;
 	}
-	else createInfo.minImageCount = details.capabilities.minImageCount;
+	else createInfo.minImageCount = supportedDetails.capabilities.minImageCount;
 	createInfo.imageColorSpace = surfaceFormat.colorSpace;
 	createInfo.imageFormat = surfaceFormat.format;
     createInfo.imageArrayLayers = 1;
@@ -1409,7 +1492,7 @@ LGFXSwapchain VkLGFXCreateSwapchain(LGFXDevice device, LGFXSwapchainCreateInfo *
     createInfo.queueFamilyIndexCount = 0;
     createInfo.pQueueFamilyIndices = NULL;
 
-    createInfo.preTransform = details.capabilities.currentTransform; // VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    createInfo.preTransform = supportedDetails.capabilities.currentTransform; // VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
     createInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     createInfo.presentMode = (VkPresentModeKHR)result->presentMode;
     createInfo.clipped = true;
@@ -1473,7 +1556,12 @@ LGFXSwapchain VkLGFXCreateSwapchain(LGFXDevice device, LGFXSwapchainCreateInfo *
 
 	return result;
 }
-bool VkLGFXSwapchainSwapBuffers(LGFXSwapchain *swapchain, uint32_t currentBackbufferWidth, uint32_t currentBackbufferHeight)
+// bool VkLGFXSwapchainSwapBuffers(LGFXSwapchain *swapchain, uint32_t currentBackbufferWidth, uint32_t currentBackbufferHeight)
+// {
+
+// }
+
+bool VkLGFXNewFrame(LGFXDevice device, LGFXSwapchain *swapchain, uint32_t frameWidth, uint32_t frameHeight)
 {
 	LGFXSwapchain currentSwapchain = *swapchain;
 	VkResult result = VK_ERROR_OUT_OF_DATE_KHR;
@@ -1508,12 +1596,13 @@ bool VkLGFXSwapchainSwapBuffers(LGFXSwapchain *swapchain, uint32_t currentBackbu
         if (result == VK_ERROR_OUT_OF_DATE_KHR)// && !currentSwapchain->recreatedAtFrameEnd)
         {
 			LGFXSwapchainCreateInfo createInfo = {0};
-			createInfo.width = currentBackbufferWidth;
-			createInfo.height = currentBackbufferHeight;
+			createInfo.width = frameWidth;
+			createInfo.height = frameHeight;
 			createInfo.oldSwapchain = currentSwapchain;
-			createInfo.presentationMode = currentSwapchain->presentMode;
 			createInfo.windowHandle = currentSwapchain->windowHandle;
 			createInfo.createSurfaceFunc = currentSwapchain->createSurfaceFunc;
+			createInfo.presentationMode = currentSwapchain->presentMode;
+			createInfo.preferredColorSpace = currentSwapchain->preferredColorSpace;
 
 			*swapchain = LGFXCreateSwapchain(currentSwapchain->device, &createInfo);
 			LGFX_INFO("Swapchain recreated successfully\n");
@@ -1521,7 +1610,7 @@ bool VkLGFXSwapchainSwapBuffers(LGFXSwapchain *swapchain, uint32_t currentBackbu
 			LGFX_INFO("Old swapchain disposed\n");
 
 			//resized
-			return true;
+			return false;
         }
         else if (result != VK_SUBOPTIMAL_KHR)
         {
@@ -1529,20 +1618,17 @@ bool VkLGFXSwapchainSwapBuffers(LGFXSwapchain *swapchain, uint32_t currentBackbu
 			return false;
         }
     }
-    return false;
-}
+    return true;
 
-bool VkLGFXNewFrame(LGFXDevice device, LGFXSwapchain *swapchain, uint32_t frameWidth, uint32_t frameHeight)
-{
-	if (VkLGFXSwapchainSwapBuffers(swapchain, frameWidth, frameHeight))
-	{
-		//ask the drawing loop to yield until next frame
-		return NULL;
-	}
+	// if (VkLGFXSwapchainSwapBuffers(swapchain, frameWidth, frameHeight))
+	// {
+	// 	//ask the drawing loop to yield until next frame
+	// 	return false;
+	// }
 
-	return true;
+	// return true;
 }
-void VkLGFXSubmitFrame(LGFXDevice device, LGFXSwapchain swapchain)
+bool VkLGFXSubmitFrame(LGFXDevice device, LGFXSwapchain swapchain)
 {
 	//Await the completion of the rendering commands' execution on the frame's command buffer
 	VkSemaphore awaitRender = (VkSemaphore)swapchain->frameDatas[swapchain->currentImageIndex].awaitRenderComplete->semaphore;
@@ -1560,25 +1646,14 @@ void VkLGFXSubmitFrame(LGFXDevice device, LGFXSwapchain swapchain)
 	//swapchain->renderTargets.data[swapchain->currentImageIndex].textures.data[0]->imageLayout = (uint32_t)VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 	ExitLock(&device->graphicsQueue->queueLock);
 
-	if (presentResults == VK_ERROR_OUT_OF_DATE_KHR || presentResults == VK_SUBOPTIMAL_KHR)
+	swapchain->invalidated = presentResults == VK_ERROR_OUT_OF_DATE_KHR || presentResults == VK_SUBOPTIMAL_KHR;
+	if (presentResults != VK_ERROR_OUT_OF_DATE_KHR && presentResults != VK_SUBOPTIMAL_KHR && presentResults != VK_SUCCESS)
 	{
-		swapchain->invalidated = true;
-	}
-	else if (presentResults != VK_SUCCESS)
-	{
-		LGFX_ERROR("Error presenting queue");
+		LGFX_ERROR("Error presenting queue: Error message %i", presentResults);
+        return false;
 	}
 
-	if (swapchain->justCreated)
-	{
-		swapchain->justCreated = false;
-	}
-
-	// swapchain->currentFrameIndex++;
-	// if (swapchain->currentFrameIndex >= 2)
-	// {
-	// 	swapchain->currentFrameIndex = 0;
-	// }
+    return true;
 }
 
 LGFXTexture VkLGFXCreateTexture(LGFXDevice device, LGFXTextureCreateInfo *info)

@@ -97,6 +97,19 @@ typedef enum LGFXBackendType
     LGFXBackendType_MAX = 0x7FFFFFFF
 } LGFXBackendType;
 
+typedef enum LGFXWindowColorSpace
+{
+    /// @brief Represents a standard-dynamic-range encoded in a non-linear function. This is the
+    /// only guaranteed color space to exist across all devices.
+    LGFXWindowColorSpace_SRGB,
+    /// @brief Represents a HDR range encoded in a linear transfer function.
+    LGFXWindowColorSpace_ExtendedSRGBLinear,
+    /// @brief Represents a HDR range encoded in a non-linear transfer function.
+    LGFXWindowColorSpace_ExtendedSRGB,
+
+    LGFXWindowColorSpace_MAX = 0x7FFFFFFF
+} LGFXWindowColorSpace;
+
 typedef enum LGFXShaderResourceType
 {
     LGFXShaderResourceType_Uniform,
@@ -498,6 +511,7 @@ typedef struct LGFXSwapchainCreateInfo
     uint32_t width;
     uint32_t height;
     LGFXSwapchain oldSwapchain;
+    LGFXWindowColorSpace preferredColorSpace;
 } LGFXSwapchainCreateInfo;
 
 typedef struct LGFXDeviceFeatures
@@ -844,7 +858,7 @@ LGFX_EXPORT void LGFXAwaitGraphicsIdle(LGFXDevice device);
 LGFX_EXPORT LGFXDevice LGFXCreateDevice(LGFXInstance instance, LGFXDeviceCreateInfo *info);
 LGFX_EXPORT void LGFXDestroyDevice(LGFXDevice device);
 
-LGFX_EXPORT LGFXSwapchain LGFXCreateSwapchain(LGFXDevice device, LGFXSwapchainCreateInfo *info);
+LGFX_EXPORT LGFXSwapchain LGFXCreateSwapchain(LGFXDevice device, const LGFXSwapchainCreateInfo *info);
 LGFX_EXPORT uint32_t LGFXSwapchainGetBackbufferTexturesCount(LGFXSwapchain swapchain);
 LGFX_EXPORT void LGFXAwaitSwapchainIdle(LGFXSwapchain swapchain);
 LGFX_EXPORT void LGFXSwapchainInvalidate(LGFXSwapchain swapchain);
@@ -923,7 +937,7 @@ LGFX_EXPORT void LGFXDispatchCompute(LGFXCommandBuffer commands, uint32_t groups
 LGFX_EXPORT void LGFXDispatchComputeIndirect(LGFXCommandBuffer commands, LGFXBuffer dispatchParamsBuffer, size_t offset);
 
 LGFX_EXPORT bool LGFXNewFrame(LGFXDevice device, LGFXSwapchain *swapchain, uint32_t frameWidth, uint32_t frameHeight);
-LGFX_EXPORT void LGFXSubmitFrame(LGFXDevice device, LGFXSwapchain swapchain);
+LGFX_EXPORT bool LGFXSubmitFrame(LGFXDevice device, LGFXSwapchain swapchain);
 
 #ifdef __cplusplus
 }

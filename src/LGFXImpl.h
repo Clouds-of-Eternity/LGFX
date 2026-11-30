@@ -83,6 +83,7 @@ typedef struct LGFXSwapchainImpl
     uint32_t currentFrameIndex;
     uint32_t currentImageIndex;
     LGFXSwapchainPresentationMode presentMode;
+    LGFXWindowColorSpace preferredColorSpace;
     uint32_t width;
     uint32_t height;
     

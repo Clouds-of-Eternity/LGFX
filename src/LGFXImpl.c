@@ -148,7 +148,7 @@ void LGFXDestroyDevice(LGFXDevice device)
     }
 }
 
-LGFXSwapchain LGFXCreateSwapchain(LGFXDevice device, LGFXSwapchainCreateInfo *info)
+LGFXSwapchain LGFXCreateSwapchain(LGFXDevice device, const LGFXSwapchainCreateInfo *info)
 {
     if (device->backend == LGFXBackendType_Vulkan)
     {
@@ -603,10 +603,11 @@ bool LGFXNewFrame(LGFXDevice device, LGFXSwapchain *swapchain, uint32_t frameWid
     }
     return NULL;
 }
-void LGFXSubmitFrame(LGFXDevice device, LGFXSwapchain swapchain)
+bool LGFXSubmitFrame(LGFXDevice device, LGFXSwapchain swapchain)
 {
     if (device->backend == LGFXBackendType_Vulkan)
     {
-        VkLGFXSubmitFrame(device, swapchain);
+        return VkLGFXSubmitFrame(device, swapchain);
     }
+    return false;
 }

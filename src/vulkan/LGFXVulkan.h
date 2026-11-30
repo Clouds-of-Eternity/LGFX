@@ -20,7 +20,7 @@ void VkLGFXAwaitGraphicsIdle(LGFXDevice device);
 LGFXDevice VkLGFXCreateDevice(LGFXInstance instance, LGFXDeviceCreateInfo *info);
 void VkLGFXDestroyDevice(LGFXDevice device);
 
-LGFXSwapchain VkLGFXCreateSwapchain(LGFXDevice device, LGFXSwapchainCreateInfo *info);
+LGFXSwapchain VkLGFXCreateSwapchain(LGFXDevice device, const LGFXSwapchainCreateInfo *info);
 void VkLGFXDestroySwapchain(LGFXSwapchain swapchain, bool windowIsDestroyed);
 LGFXSemaphore VkLGFXSwapchainGetAwaitRenderedSemaphore(LGFXSwapchain swapchain);
 LGFXSemaphore VkLGFXSwapchainGetAwaitPresentedSemaphore(LGFXSwapchain swapchain);
@@ -30,7 +30,7 @@ LGFXTexture VkLGFXSwapchainGetCurrentFrame(LGFXSwapchain swapchain);
 LGFXTexture VkLGFXSwapchainGetCurrentImage(LGFXSwapchain swapchain);
 
 bool VkLGFXNewFrame(LGFXDevice device, LGFXSwapchain *swapchain, uint32_t frameWidth, uint32_t frameHeight);
-void VkLGFXSubmitFrame(LGFXDevice device, LGFXSwapchain swapchain);
+bool VkLGFXSubmitFrame(LGFXDevice device, LGFXSwapchain swapchain);
 
 LGFXTexture VkLGFXCreateTexture(LGFXDevice device, LGFXTextureCreateInfo *info);
 void VkLGFXTextureTransitionLayout(LGFXDevice device, LGFXTexture texture, LGFXTextureLayout targetLayout, LGFXCommandBuffer commandBuffer, uint32_t mipToTransition, uint32_t mipTransitionDepth);

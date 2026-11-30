@@ -333,8 +333,8 @@ namespace AstralCanvas
 			swapchainCreateInfo.width = (u32)this->frameBufferSize.X;
 			swapchainCreateInfo.height = (u32)this->frameBufferSize.Y;
 			swapchainCreateInfo.createSurfaceFunc = (LGFXCreateWindowSurfaceFunc)&glfwCreateWindowSurface;
-			swapchainCreateInfo.windowHandle = handle;//nativeWindowHandle = LGFXGetNativeWindowHandle(handle);
-			//swapchainCreateInfo.displayHandle = LGFXGetNativeWindowDisplay(handle);
+			swapchainCreateInfo.windowHandle = handle;
+			swapchainCreateInfo.preferredColorSpace = LGFXWindowColorSpace_SRGB;
 
 			this->swapchain = LGFXCreateSwapchain(applicationInstance.device, &swapchainCreateInfo);
 			u32 totalTextures = LGFXSwapchainGetBackbufferTexturesCount(this->swapchain);
