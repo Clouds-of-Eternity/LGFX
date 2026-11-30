@@ -304,6 +304,7 @@ namespace AstralCanvas
 				image.height = iconHeight;
 				image.pixels = (u8 *)iconData;
 				glfwSetWindowIcon(handle, 1, &image);
+				glfwPollEvents();
 			}
 			
 			this->windowInputState = AstralCanvas::InputState(allocator);
@@ -348,6 +349,7 @@ namespace AstralCanvas
 			if (initialColor.A != 0)
 			{
 				InitWindowClear(AstralCanvas::applicationInstance.device, this, initialColor);
+				glfwPollEvents();
 			}
 			if (!fullscreen)
 			{
