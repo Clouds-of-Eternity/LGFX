@@ -29,10 +29,11 @@ namespace AstralCanvas
 		engineName = string();
 		appVersion = 0;
 		engineVersion = 0;
-		startTime = 0.0f;
-		endTime = 0.0f;
+		currFrameTime = 0.0f;
+		lastFrameTime = 0.0f;
 		fixedUpdateTimer = 0.0f;
-		shouldResetDeltaTimer = 0.0f;
+		deltaTime = 0.0f;
+		shouldResetDeltaTimer = false;
 
 		framesPerSecond = 0.0f;
 		fixedTimeStep = 0.0f;
@@ -40,6 +41,10 @@ namespace AstralCanvas
 	}
 	Application::Application(IAllocator allocator, text appName, text engineName, u32 appVersion, u32 engineVersion, float framesPerSecond, bool noGraphicsContext)
 	{
+		currentWindow = NULL;
+		instance = NULL;
+		device = NULL;
+
 		this->framesPerSecond = framesPerSecond;
 		this->allocator = allocator;
 		this->windows = collections::List<Window *>(allocator);
@@ -47,10 +52,14 @@ namespace AstralCanvas
 		this->engineName = string(allocator, engineName);
 		this->appVersion = appVersion;
 		this->engineVersion = engineVersion;
+		this->currFrameTime = 0.0f;
+		this->lastFrameTime = 0.0f;
 		this->timeScale = 1.0f;
 		this->fixedTimeStep = 0.02f;
 		this->fixedUpdateTimer = 0.0f;
 		this->shouldShutdown = false;
+		this->deltaTime = 0.0f;
+		this->shouldResetDeltaTimer = false;
 
 		if (!noGraphicsContext)
 		{
@@ -117,8 +126,10 @@ namespace AstralCanvas
 	}
 	void Application::ResetDeltaTimer()
 	{
-		glfwSetTime(0.0);
-		shouldResetDeltaTimer = true;
+		deltaTime = 0.0f;
+		currFrameTime = glfwGetTime();
+		lastFrameTime = currFrameTime;
+		//shouldResetDeltaTimer = true;
 	}
 	void Application::Run(ApplicationUpdateFunction updateFunc, ApplicationUpdateFunction fixedUpdateFunc, ApplicationDrawFunction drawFunc, ApplicationUpdateFunction postEndDrawFunc, ApplicationVoidFunction initFunc, ApplicationVoidFunction deinitFunc)
 	{
@@ -136,13 +147,13 @@ namespace AstralCanvas
 			initFunc();
 		}
 		fixedUpdateTimer = 0.0f;
-		startTime = (float)glfwGetTime();
-		endTime = startTime;
+		lastFrameTime = glfwGetTime();
 
 		bool shouldStop = false;
 		while (!shouldStop)
 		{
-			float deltaTime = endTime - startTime;
+			currFrameTime = (float)glfwGetTime();
+			deltaTime = currFrameTime - lastFrameTime;
 
 			glfwPollEvents();
 
@@ -171,14 +182,15 @@ namespace AstralCanvas
 			if (minimized)
 			{
 				glfwWaitEvents();
-				startTime = (float)glfwGetTime();
-				endTime = startTime;
+				currFrameTime= (float)glfwGetTime();
+				lastFrameTime = currFrameTime;
+				deltaTime = 0.0f;
 			}
-			if (framesPerSecond > 0.0f && endTime - startTime < 1.0 / framesPerSecond)
-			{
-				endTime = (float)glfwGetTime();
-				continue;
-			}
+			// if (framesPerSecond > 0.0f && endTime - startTime < 1.0 / framesPerSecond)
+			// {
+			// 	endTime = (float)glfwGetTime();
+			// 	continue;
+			// }
 
 			fixedUpdateTimer += deltaTime;
 			//fixed update
@@ -249,13 +261,7 @@ namespace AstralCanvas
 				break;
 			}
 
-			startTime = endTime;
-			endTime = (float)glfwGetTime();
-			if (this->shouldResetDeltaTimer)
-			{
-				startTime = endTime;
-				this->shouldResetDeltaTimer = false;
-			}
+			lastFrameTime = currFrameTime;
 			if (shouldShutdown)
 			{
 				shouldStop = true;

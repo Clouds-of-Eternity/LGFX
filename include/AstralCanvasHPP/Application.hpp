@@ -27,9 +27,12 @@ namespace AstralCanvas
 		string engineName;
 		u32 appVersion;
 		u32 engineVersion;
-		float startTime;
-		float endTime;
+
+		float currFrameTime;
+		float lastFrameTime;
+
 		float fixedUpdateTimer;
+		float deltaTime;
 		bool shouldResetDeltaTimer;
 
 		float framesPerSecond;

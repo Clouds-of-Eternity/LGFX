@@ -348,7 +348,6 @@ namespace AstralCanvas
 			//clear backbuffer for the first time
 			if (initialColor.A != 0)
 			{
-				InitWindowClear(AstralCanvas::applicationInstance.device, this, initialColor);
 				glfwPollEvents();
 			}
 			if (!fullscreen)
