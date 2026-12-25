@@ -4,7 +4,6 @@
 #include "AstralCanvasHPP/Input.hpp"
 #include "GLFW/glfw3.h"
 #include "lgfx/lgfx.h"
-#include "lgfx/lgfx-glfw.h"
 #include "AstralCanvasHPP/ShaderFunction.hpp"
 
 namespace AstralCanvas
@@ -21,6 +20,7 @@ namespace AstralCanvas
 		windows = collections::List<Window *>();
 		currentWindow = NULL;
 		allocator = IAllocator{};
+		shouldPauseUntilNewInput = false;
 
 		instance = NULL;
 		device = NULL;
@@ -44,6 +44,7 @@ namespace AstralCanvas
 		currentWindow = NULL;
 		instance = NULL;
 		device = NULL;
+		shouldPauseUntilNewInput = false;
 
 		this->framesPerSecond = framesPerSecond;
 		this->allocator = allocator;
@@ -129,7 +130,6 @@ namespace AstralCanvas
 		deltaTime = 0.0f;
 		currFrameTime = glfwGetTime();
 		lastFrameTime = currFrameTime;
-		//shouldResetDeltaTimer = true;
 	}
 	void Application::Run(ApplicationUpdateFunction updateFunc, ApplicationUpdateFunction fixedUpdateFunc, ApplicationDrawFunction drawFunc, ApplicationUpdateFunction postEndDrawFunc, ApplicationVoidFunction initFunc, ApplicationVoidFunction deinitFunc)
 	{
@@ -152,10 +152,22 @@ namespace AstralCanvas
 		bool shouldStop = false;
 		while (!shouldStop)
 		{
+			if (shouldPauseUntilNewInput && !noWindows)
+			{
+				if (!shouldUpdateFrame)
+				{
+					glfwWaitEvents();
+				}
+				else
+				{
+					glfwPollEvents();
+				}
+			}
+			else glfwPollEvents();
+			shouldUpdateFrame = false;
+
 			currFrameTime = (float)glfwGetTime();
 			deltaTime = currFrameTime - lastFrameTime;
-
-			glfwPollEvents();
 
 			bool runUpdate = true;
 			bool minimized = windows.count > 0;

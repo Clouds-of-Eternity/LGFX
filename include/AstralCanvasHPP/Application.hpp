@@ -33,7 +33,18 @@ namespace AstralCanvas
 
 		float fixedUpdateTimer;
 		float deltaTime;
+		/// @brief If true, the subsequent frame will have a deltaTime value of 0. This is important for
+		/// when completing operations that may take significant amounts of time, since otherwise, the
+		/// deltaTime value may be greater than what is acceptable within your application.
 		bool shouldResetDeltaTimer;
+		/// @brief If true, the application will not run the subsequent Update() loop until any 'new input'
+		/// is recorded. This includes key/mouse presses, mouse moves and so on. Useful for when building
+		/// editors or other static applications.
+		bool shouldPauseUntilNewInput;
+		/// @brief If true, the subsequent frame will be updated in order,
+		/// regardless of whether there is a new input or otherwise. This has no effect if
+		/// shouldPauseUntilNewInput is false.
+		bool shouldUpdateFrame;
 
 		float framesPerSecond;
 		float fixedTimeStep;
