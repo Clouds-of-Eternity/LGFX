@@ -28,9 +28,6 @@ namespace AstralCanvas
 		u32 appVersion;
 		u32 engineVersion;
 
-		float currFrameTime;
-		float lastFrameTime;
-
 		float fixedUpdateTimer;
 		float deltaTime;
 		/// @brief If true, the subsequent frame will have a deltaTime value of 0. This is important for

@@ -29,8 +29,6 @@ namespace AstralCanvas
 		engineName = string();
 		appVersion = 0;
 		engineVersion = 0;
-		currFrameTime = 0.0f;
-		lastFrameTime = 0.0f;
 		fixedUpdateTimer = 0.0f;
 		deltaTime = 0.0f;
 		shouldResetDeltaTimer = false;
@@ -53,8 +51,6 @@ namespace AstralCanvas
 		this->engineName = string(allocator, engineName);
 		this->appVersion = appVersion;
 		this->engineVersion = engineVersion;
-		this->currFrameTime = 0.0f;
-		this->lastFrameTime = 0.0f;
 		this->timeScale = 1.0f;
 		this->fixedTimeStep = 0.02f;
 		this->fixedUpdateTimer = 0.0f;
@@ -128,8 +124,8 @@ namespace AstralCanvas
 	void Application::ResetDeltaTimer()
 	{
 		deltaTime = 0.0f;
-		currFrameTime = glfwGetTime();
-		lastFrameTime = currFrameTime;
+		// frameStartTime = glfwGetTime();
+		// frameEndTime = frameStartTime;
 	}
 	void Application::Run(ApplicationUpdateFunction updateFunc, ApplicationUpdateFunction fixedUpdateFunc, ApplicationDrawFunction drawFunc, ApplicationUpdateFunction postEndDrawFunc, ApplicationVoidFunction initFunc, ApplicationVoidFunction deinitFunc)
 	{
@@ -147,12 +143,12 @@ namespace AstralCanvas
 			initFunc();
 		}
 		fixedUpdateTimer = 0.0f;
-		lastFrameTime = glfwGetTime();
 
 		bool shouldStop = false;
 		while (!shouldStop)
 		{
-			if (shouldPauseUntilNewInput && !noWindows)
+			const bool pauseUntilNewInput = shouldPauseUntilNewInput && !noWindows;
+			if (pauseUntilNewInput)
 			{
 				if (!shouldUpdateFrame)
 				{
@@ -165,9 +161,6 @@ namespace AstralCanvas
 			}
 			else glfwPollEvents();
 			shouldUpdateFrame = false;
-
-			currFrameTime = (float)glfwGetTime();
-			deltaTime = currFrameTime - lastFrameTime;
 
 			bool runUpdate = true;
 			bool minimized = windows.count > 0;
@@ -194,10 +187,9 @@ namespace AstralCanvas
 			if (minimized)
 			{
 				glfwWaitEvents();
-				currFrameTime= (float)glfwGetTime();
-				lastFrameTime = currFrameTime;
 				deltaTime = 0.0f;
 			}
+			const float frameStartTime = glfwGetTime();
 			// if (framesPerSecond > 0.0f && endTime - startTime < 1.0 / framesPerSecond)
 			// {
 			// 	endTime = (float)glfwGetTime();
@@ -273,7 +265,9 @@ namespace AstralCanvas
 				break;
 			}
 
-			lastFrameTime = currFrameTime;
+			const float frameEndTime = glfwGetTime();
+			deltaTime = frameEndTime - frameStartTime;
+			
 			if (shouldShutdown)
 			{
 				shouldStop = true;
