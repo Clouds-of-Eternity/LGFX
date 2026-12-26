@@ -173,7 +173,6 @@ namespace AstralCanvas
         canvas->frameBufferSize.Y = height;
 		canvas->justResized = true;
 	}
-
     void WindowOnDrop(GLFWwindow* window, int count, const char** paths)
     {
 		Window* astralWindow = (Window*)glfwGetWindowUserPointer(window);
@@ -182,7 +181,6 @@ namespace AstralCanvas
             astralWindow->onDropFunc(astralWindow, count, paths);
         }
     }
-
     void WindowOnClose(GLFWwindow* window)
     {
         Window* astralWindow = (Window*)glfwGetWindowUserPointer(window);
@@ -196,6 +194,19 @@ namespace AstralCanvas
 			astralWindow->deinit();
 		}
     }
+	void WindowOnFocusChanged(GLFWwindow* window, int focused)
+	{
+        Window* astralWindow = (Window*)glfwGetWindowUserPointer(window);
+		//this can be null because the focus will change the moment the window is created
+		if (astralWindow == NULL)
+		{
+			return;
+		}
+		if (astralWindow->onFocusChangedFunc != NULL)
+		{
+			astralWindow->onFocusChangedFunc(astralWindow, focused);
+		}
+	}
 	
 	void InitWindowClear(LGFXDevice device, AstralCanvas::Window *window, LGFXColor initialColor)
 	{
@@ -246,33 +257,17 @@ namespace AstralCanvas
 		onKeyInteractFunc = NULL;
         onDropFunc = NULL;
         onCloseFunc = NULL;
+		onFocusChangedFunc = NULL;
 
 		isDisposed = false;
 	}
-	Window::Window(IAllocator allocator, const char *name, i32 width, i32 height, bool resizeable, bool maximized, bool fullscreen, void *iconData, u32 iconWidth, u32 iconHeight, LGFXSwapchainPresentationMode presentMode, LGFXColor initialColor)
+	AstralCanvas::Window *CreateNewWindow(IAllocator allocator, const char *name, i32 width, i32 height, bool resizeable, bool maximized, bool fullscreen, void *iconData, u32 iconWidth, u32 iconHeight, LGFXSwapchainPresentationMode presentMode, LGFXColor initialColor)
 	{
-		customCursorHandle = NULL;
-		handle = NULL;
-		swapchain = NULL;
-		frameCommandBuffers = NULL;
-		currentCommandBuffer = NULL;
+		AstralCanvas::Window *result = (AstralCanvas::Window *)allocator.Allocate(sizeof(AstralCanvas::Window));
+		*result = AstralCanvas::Window();
 
-		resolution = Maths::Point2();
-		frameBufferSize = Maths::Point2();
-		position = Maths::Point2();
-		windowInputState = {};
-		windowTitle = string();
-		isFullscreen = fullscreen;
-		isMaximized = maximized;
-		isVSync = false;
-		justResized = false;
-
-		onTextInputFunc = NULL;
-		onKeyInteractFunc = NULL;
-        onDropFunc = NULL;
-        onCloseFunc = NULL;
-
-		isDisposed = false;
+		result->isFullscreen = fullscreen;
+		result->isMaximized = maximized;
 		
 		glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 		glfwWindowHint(GLFW_RESIZABLE, (i32)resizeable);
@@ -291,12 +286,13 @@ namespace AstralCanvas
 			glfwWindowHint(GLFW_VISIBLE, (i32)false);
 		}
 		
-		this->handle = glfwCreateWindow(width, height, name, toFullscreenOn, NULL);
-
-		assert(handle != NULL);
+		GLFWwindow *handle = glfwCreateWindow(width, height, name, toFullscreenOn, NULL);
+		result->handle = handle;
+		assert(result->handle != NULL);
 		
-		if (handle != NULL)
+		if (result->handle != NULL)
 		{
+			glfwSetWindowUserPointer(handle, result);
 			if (iconData != NULL)
 			{
 				GLFWimage image;
@@ -307,8 +303,8 @@ namespace AstralCanvas
 				glfwPollEvents();
 			}
 			
-			this->windowInputState = AstralCanvas::InputState(allocator);
-			this->resolution = Point2(width, height);
+			result->windowInputState = AstralCanvas::InputState(allocator);
+			result->resolution = Point2(width, height);
 
 			glfwSetWindowIconifyCallback(handle, &WindowHidden);
 			glfwSetWindowMaximizeCallback(handle, &WindowMaximized);
@@ -319,30 +315,31 @@ namespace AstralCanvas
 			glfwSetMouseButtonCallback(handle, &WindowOnMouseInteracted);
 			glfwSetScrollCallback(handle, &WindowOnMouseScrolled);
 			glfwSetCursorPosCallback(handle, &WindowOnCursorMoved);
-			glfwGetWindowPos(handle, &this->position.Y, &this->position.Y);
+			glfwGetWindowPos(handle, &result->position.Y, &result->position.Y);
             glfwSetDropCallback(handle, &WindowOnDrop);
             glfwSetWindowCloseCallback(handle, &WindowOnClose);
+			glfwSetWindowFocusCallback(handle, &WindowOnFocusChanged);
 
 			//init swapchain here
 			//create swapchain
 			LGFXSwapchainCreateInfo swapchainCreateInfo = {0};
 			swapchainCreateInfo.oldSwapchain = NULL;
 			swapchainCreateInfo.presentationMode = presentMode;
-			this->isVSync = swapchainCreateInfo.presentationMode == LGFXSwapchainPresentationMode_Fifo;
+			result->isVSync = swapchainCreateInfo.presentationMode == LGFXSwapchainPresentationMode_Fifo;
 			
-			glfwGetFramebufferSize(handle, &this->frameBufferSize.X, &this->frameBufferSize.Y);
-			swapchainCreateInfo.width = (u32)this->frameBufferSize.X;
-			swapchainCreateInfo.height = (u32)this->frameBufferSize.Y;
+			glfwGetFramebufferSize(handle, &result->frameBufferSize.X, &result->frameBufferSize.Y);
+			swapchainCreateInfo.width = (u32)result->frameBufferSize.X;
+			swapchainCreateInfo.height = (u32)result->frameBufferSize.Y;
 			swapchainCreateInfo.createSurfaceFunc = (LGFXCreateWindowSurfaceFunc)&glfwCreateWindowSurface;
 			swapchainCreateInfo.windowHandle = handle;
 			swapchainCreateInfo.preferredColorSpace = LGFXWindowColorSpace_SRGB;
 
-			this->swapchain = LGFXCreateSwapchain(applicationInstance.device, &swapchainCreateInfo);
-			u32 totalTextures = LGFXSwapchainGetBackbufferTexturesCount(this->swapchain);
-			this->frameCommandBuffers = (LGFXCommandBuffer *)malloc(sizeof(LGFXCommandBuffer *) * totalTextures);
+			result->swapchain = LGFXCreateSwapchain(applicationInstance.device, &swapchainCreateInfo);
+			u32 totalTextures = LGFXSwapchainGetBackbufferTexturesCount(result->swapchain);
+			result->frameCommandBuffers = (LGFXCommandBuffer *)malloc(sizeof(LGFXCommandBuffer *) * totalTextures);
 			for (u32 i = 0; i < totalTextures; i++)
 			{
-				this->frameCommandBuffers[i] = LGFXCreateCommandBuffer(applicationInstance.device, false);
+				result->frameCommandBuffers[i] = LGFXCreateCommandBuffer(applicationInstance.device, false);
 			}
 
 			//clear backbuffer for the first time
@@ -352,10 +349,15 @@ namespace AstralCanvas
 			}
 			if (!fullscreen)
 			{
-				glfwShowWindow((GLFWwindow *)this->handle);
-				//glfwSetWindowAttrib((GLFWwindow *)this->handle, GLFW_VISIBLE, true);
-				//glfwWindowHint(GLFW_VISIBLE, (i32)true);
+				glfwShowWindow((GLFWwindow *)result->handle);
 			}
+			return result;
+		}
+		else
+		{
+			result->deinit();
+			allocator.Free(result);
+			return NULL;
 		}
 	}
 

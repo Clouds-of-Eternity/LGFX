@@ -97,8 +97,6 @@ namespace AstralCanvas
 	}
 	bool Application::AddWindow(const char *name, i32 width, i32 height, bool resizeable, bool fullscreen, bool maximized, void *iconData, u32 iconWidth, u32 iconHeight, LGFXSwapchainPresentationMode presentMode, LGFXColor initialColor)
 	{
-		Window *result = (Window *)allocator.Allocate(sizeof(Window));
-
 		const GLFWvidmode *vidMode = glfwGetVideoMode(glfwGetPrimaryMonitor());
 		if (width == 0)
 		{
@@ -108,16 +106,12 @@ namespace AstralCanvas
 		{
 			height = vidMode->height;
 		}
-		*result = Window(allocator, name, width, height, resizeable, maximized, fullscreen, iconData, iconWidth, iconHeight, presentMode, initialColor);
-		
-		// if (framesPerSecond <= -1.0f)
-		// {
-		// 	framesPerSecond = (float)result->GetCurrentMonitorFramerate();
-		// 	//glfwsetwindow((GLFWwindow *)result.handle, GLFW_REFRESH_RATE, );
-		// }
-
+		AstralCanvas::Window *result = AstralCanvas::CreateNewWindow(allocator, name, width, height, resizeable, maximized, fullscreen, iconData, iconWidth, iconHeight, presentMode, initialColor);
+		if (result == NULL)
+		{
+			return false;
+		}
 		windows.Add(result);
-		glfwSetWindowUserPointer((GLFWwindow*)result->handle, result);
 
 		return true;
 	}

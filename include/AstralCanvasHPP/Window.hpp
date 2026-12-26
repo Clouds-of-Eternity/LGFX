@@ -18,11 +18,13 @@ namespace AstralCanvas
 		WindowMouseState_Hidden,
 		WindowMouseState_Disabled
 	};
+	struct Window;
 
-	def_delegate(WindowOnTextInputFunction, void, void *window, u32 characterUnicode);
-	def_delegate(WindowOnKeyInteractedFunction, void, void *window, AstralCanvas::Keys key, i32 action);
-	def_delegate(WindowOnDropFunction, void, void* window, int count, const char** paths);
-	def_delegate(WindowCloseFunction, void, void* window);
+	def_delegate(WindowOnTextInputFunction, void, Window *window, u32 characterUnicode);
+	def_delegate(WindowOnKeyInteractedFunction, void, Window *window, AstralCanvas::Keys key, i32 action);
+	def_delegate(WindowOnDropFunction, void, Window* window, int count, const char** paths);
+	def_delegate(WindowCloseFunction, void, Window* window);
+	def_delegate(WindowFocusChangedFunction, void, Window* window, i32 isFocused);
 
 	struct Window
 	{
@@ -46,11 +48,11 @@ namespace AstralCanvas
 		WindowOnKeyInteractedFunction onKeyInteractFunc;
         WindowOnDropFunction onDropFunc;
         WindowCloseFunction onCloseFunc;
+		WindowFocusChangedFunction onFocusChangedFunc;
 
 		bool isDisposed;
 
 		Window();
-		Window(IAllocator allocator, const char *name, i32 width, i32 height, bool resizeable, bool maximized, bool fullscreen, void *iconData, u32 iconWidth, u32 iconHeight, LGFXSwapchainPresentationMode presentMode, LGFXColor initialColor);
 
 		void deinit();
 		inline Rect32 AsRectangle()
@@ -79,4 +81,6 @@ namespace AstralCanvas
 		void SetMousePosition(float X, float Y);
 		Maths::Vec2 GetOSContentScale();
 	};
+
+	Window *CreateNewWindow(IAllocator allocator, const char *name, i32 width, i32 height, bool resizeable, bool maximized, bool fullscreen, void *iconData, u32 iconWidth, u32 iconHeight, LGFXSwapchainPresentationMode presentMode, LGFXColor initialColor);
 }
