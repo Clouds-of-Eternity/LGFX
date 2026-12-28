@@ -561,11 +561,9 @@ return NULL;
 	Maths::Vec2 Window::GetCurrentMonitorResolution()
 	{
 		GLFWmonitor *monitor = GetCurrentMonitor((GLFWwindow*)handle);
-		i32 w;
-		i32 h;
-		glfwGetMonitorWorkarea(monitor, NULL, NULL, &w, &h);
+		const GLFWvidmode *videoMode = glfwGetVideoMode(monitor);
 
-		return Maths::Vec2((float)w, (float)h);
+		return Maths::Vec2(videoMode->width, videoMode->height);
 	}
 	void Window::SetMaximized(bool value)
 	{
